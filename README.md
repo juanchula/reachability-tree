@@ -70,11 +70,15 @@ tiempo: el control `omega_fixture` agotó 10 segundos en la campaña documentada
 mvn test
 ```
 
-El 12-11-2026 Maven informó 7 pruebas aprobadas. **Seis no validan la
-funcionalidad que indica su nombre:** cinco usan `assertTrue(true)` como
-marcador pendiente y otra solo mide tiempo sin ejecutar detección de ω. La
-restante comprueba utilidades de habilitación de transiciones en lote. No se
-debe presentar esa suite como validación de detección o propagación de ω.
+El 2026-11-24 la suite quedó reales: `ImprovedOmegaDetectionTest` reemplazó los
+placeholders históricos (`assertTrue(true)` con TODO) por 11 pruebas que ejercitan
+`OmegaDetector.applyOmega` (marca ω solo con crecimiento estricto y sensibilización
+continua; no marca con menos de 3 ancestros), `Node.getOmegaPlaces`,
+`Node.setOmegas`/`propagateOmegas`, `PetriNet` (habilitación, ω como -1, `fromJson`)
+y `TransitionUtils` (lotes). Resultado: `Tests run: 11, Failures: 0, Errors: 0,
+Skipped: 0` — `BUILD SUCCESS`. Detalle y salidas: `docs/VERIFICACION-TRIBUNAL.md`.
+Siguen sin estar cubiertos por esta suite: la propagación de ω en redes no acotadas
+reales y cualquier prueba de rendimiento.
 
 Tras compilar, ejecute también la prueba de extremo a extremo acotada:
 

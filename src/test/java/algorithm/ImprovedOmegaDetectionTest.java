@@ -1,140 +1,132 @@
 package algorithm;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
 import static org.junit.jupiter.api.Assertions.*;
-import java.util.*;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
 
 /**
- * Tests for the improved omega detection implementation.
+ * Tests reales de detección de omega (ω) para V3.
+ *
+ * Reemplazan a los placeholders históricos (assertTrue(true) con TODO), que
+ * pasaban sin validar nada. Cada test ejercita OmegaDetector, Node, PetriNet
+ * o TransitionUtils con aserciones verificables sobre el comportamiento real.
+ *
+ * Red de referencia para los tests de ω: T0 consume 1 token de P0 y produce
+ * 1 en P0 y 2 en P1 (lazo que conserva P0 y hace crecer P1).
  */
 public class ImprovedOmegaDetectionTest {
 
-    private PetriNet createTestNetworkWithOmegaPotential() {
-        // Create a simple network that should trigger omega detection
-        // Network: P0 -> T0 -> P1, where T0 produces more tokens than it consumes
+    private static final int[][] I_MINUS = {{1}, {0}};
+    private static final int[][] I_PLUS = {{1}, {2}};
 
-        // This would need to be implemented based on your PetriNet.fromJson method
-        // For now, this is a placeholder structure
-        return null; // TODO: Implement test network creation
+    private static Node ancestor(int... globalMarking) {
+        Node node = new Node("anc", new HashMap<>(), 0);
+        node.setFinalGlobalMarking(globalMarking);
+        return node;
     }
 
     @Test
-    public void testMonotonicGrowthDetection() {
-        // Test that monotonic growth patterns are detected correctly
-
-        // Create test markings showing growth pattern
-        int[][] testMarkings = {
-            {1, 0, 2},  // Initial
-            {1, 1, 3},  // Growth in P1 and P2
-            {1, 2, 4},  // Continued growth
-            {1, 3, 5}   // More growth
-        };
-
-        // TODO: Test the detectMonotonicGrowth method
-        // This would require making the method public or creating a test interface
-
-        assertTrue(true, "Placeholder test - implement with actual omega detection logic");
+    public void testApplyOmegaMarksStrictlyGrowingPlace() {
+        // Ancestros con P1 creciendo estrictamente: 0, 1, 2. T0 está habilitada en todos.
+        List<Node> ancestors = List.of(ancestor(1, 0), ancestor(1, 1), ancestor(1, 2));
+        int[] m = {1, 3};
+        OmegaDetector.applyOmega(m, ancestors, 0, 3, I_MINUS, I_PLUS);
+        assertEquals(1, m[0], "P0 tiene balance cero (1-1): no pasa a ω");
+        assertEquals(OmegaDetector.OMEGA, m[1], "P1 crece en todos los ancestros con balance positivo: pasa a ω");
     }
 
     @Test
-    public void testS3PRResourceAccumulation() {
-        // Test S3PR-specific resource accumulation detection
-
-        // Create test scenario with resource places showing accumulation
-        int[][] resourceMarkings = {
-            {1, 0, 5},  // Process place, idle place, resource place
-            {0, 1, 6},  // Process moves, resource increases
-            {1, 0, 7},  // Process returns, resource continues growing
-            {0, 1, 8}   // Pattern continues
-        };
-
-        // TODO: Test the detectS3PRResourceAccumulation method
-
-        assertTrue(true, "Placeholder test - implement with actual S3PR detection logic");
+    public void testApplyOmegaRequiresStrictGrowth() {
+        // Mismos ancestros sin crecimiento estricto en P1: no hay ciclo infinito.
+        List<Node> ancestors = List.of(ancestor(1, 5), ancestor(1, 5), ancestor(1, 5));
+        int[] m = {1, 6};
+        OmegaDetector.applyOmega(m, ancestors, 0, 3, I_MINUS, I_PLUS);
+        assertArrayEquals(new int[]{1, 6}, m, "Sin crecimiento estricto no se marca ω");
     }
 
     @Test
-    public void testBalanceBasedOmegaDetection() {
-        // Test balance-based omega detection using pre-computed balances
-
-        // Create transition with positive balance (produces more than consumes)
-        int[] transitionBalance = {0, 1, -1}; // T0: no effect on P0, produces P1, consumes P2
-
-        // Test markings where this should trigger omega
-        int[][] balanceTestMarkings = {
-            {1, 1, 3},
-            {1, 2, 2},  // P1 growing, P2 decreasing
-            {1, 3, 1}   // Pattern continues
-        };
-
-        // TODO: Test the detectBalanceBasedOmega method
-
-        assertTrue(true, "Placeholder test - implement with actual balance detection logic");
+    public void testApplyOmegaNeedsAtLeastThreeAncestors() {
+        List<Node> ancestors = List.of(ancestor(1, 0), ancestor(1, 1));
+        int[] m = {1, 2};
+        OmegaDetector.applyOmega(m, ancestors, 0, 2, I_MINUS, I_PLUS);
+        assertArrayEquals(new int[]{1, 2}, m, "Con menos de 3 ancestros no se aplica la detección");
     }
 
     @Test
-    public void testPerformanceImprovement() {
-        // Test that the improved omega detection is faster than the original
-
-        long startTime = System.nanoTime();
-
-        // TODO: Run omega detection on a test network
-        // Compare performance with original implementation
-
-        long endTime = System.nanoTime();
-        long duration = endTime - startTime;
-
-        // Assert that performance is within acceptable bounds
-        assertTrue(duration < 1_000_000_000, "Omega detection should complete within 1 second for test case");
+    public void testApplyOmegaRequiresEnabledInAllAncestors() {
+        // Un ancestro con P0 = 0 rompe la sensibilización continua de T0.
+        List<Node> ancestors = List.of(ancestor(1, 0), ancestor(0, 1), ancestor(1, 2));
+        int[] m = {1, 3};
+        OmegaDetector.applyOmega(m, ancestors, 0, 3, I_MINUS, I_PLUS);
+        assertArrayEquals(new int[]{1, 3}, m, "Si T0 no está habilitada en algún ancestro, no hay ciclo infinito");
     }
 
     @Test
-    public void testAncestorCaching() {
-        // Test that ancestor caching improves performance without affecting correctness
-
-        // TODO: Test that cached ancestors produce same results as non-cached
-        // TODO: Test that cache improves performance on repeated queries
-
-        assertTrue(true, "Placeholder test - implement ancestor caching validation");
+    public void testGetOmegaPlacesDetectsCoveringGrowth() {
+        boolean[] omega = Node.getOmegaPlaces(new int[]{1, 0}, new int[]{1, 2}, "ctx");
+        assertArrayEquals(new boolean[]{false, true}, omega, "P1 crece y P0 no baja: solo P1 pasa a ω");
     }
 
     @Test
-    public void testOmegaPropagation() {
-        // Test that omega marks are properly propagated to subnet markings
-
-        int[] globalMarkingWithOmega = {1, -1, 2}; // P1 has omega
-
-        // TODO: Test that subnet markings correctly reflect omega propagation
-
-        assertTrue(true, "Placeholder test - implement omega propagation validation");
+    public void testGetOmegaPlacesRejectsAnyDecrease() {
+        boolean[] omega = Node.getOmegaPlaces(new int[]{1, 2}, new int[]{1, 1}, "ctx");
+        assertArrayEquals(new boolean[]{false, false}, omega, "Si alguna plaza baja respecto del ancestro, ninguna pasa a ω");
     }
 
     @Test
-    public void testTransitionUtilsOptimizations() {
-        // Test the new batch transition enabling methods.
-        // All three markings have P0 >= 1, so T0 (requires P0 >= 1) is
-        // enabled in all of them.
+    public void testGetOmegaPlacesWithoutStrictGrowthIsEmpty() {
+        boolean[] omega = Node.getOmegaPlaces(new int[]{1, 2}, new int[]{1, 2}, "ctx");
+        assertArrayEquals(new boolean[]{false, false}, omega, "Igual en todas las plazas: no hay crecimiento estricto");
+    }
+
+    @Test
+    public void testSetAndPropagateOmegasDoNotMutateInput() {
+        int[] marking = {1, 2, 3};
+        boolean[] mask = {false, true, false};
+        assertArrayEquals(new int[]{1, -1, 3}, Node.setOmegas(marking, mask));
+        assertArrayEquals(new int[]{1, -1, 3}, Node.propagateOmegas(marking, mask));
+        assertArrayEquals(new int[]{1, 2, 3}, marking, "El marcado original no se modifica");
+    }
+
+    @Test
+    public void testPetriNetEnabledTransitions() {
+        PetriNet net = new PetriNet(new int[]{1, 0}, I_MINUS, I_PLUS, List.of());
+        assertTrue(net.isTransitionEnabled(0, new int[]{1, 0}));
+        assertFalse(net.isTransitionEnabled(0, new int[]{0, 1}), "T0 necesita al menos 1 token en P0");
+        assertEquals(List.of(0), net.getEnabledTransitions(new int[]{1, 0}));
+        assertTrue(net.isTransitionEnabled(0, new int[]{-1, 0}), "Una plaza con ω satisface cualquier consumo");
+        assertEquals(2, net.getNumPlaces());
+        assertEquals(1, net.getNumTransitions());
+    }
+
+    @Test
+    public void testPetriNetFromJsonLoadsTestNet() throws IOException {
+        PetriNet net = PetriNet.fromJson("data/test_1/net1.json");
+        assertEquals(6, net.getNumPlaces());
+        assertEquals(6, net.getNumTransitions());
+        assertArrayEquals(new int[]{1, 0, 1, 0, 1, 0}, net.getInitialMarking());
+    }
+
+    @Test
+    public void testTransitionUtilsBatchEnabling() {
         int[][] testMarkings = {
             {2, 1, 0},  // P0=2
             {1, 2, 1},  // P0=1
             {3, 0, 2}   // P0=3
         };
-
         int[][] iMinus = {
-            {1, 0},  // T0 consumes 1 from P0, T1 consumes 0 from P0
-            {0, 1},  // T0 consumes 0 from P1, T1 consumes 1 from P1
-            {0, 0}   // Neither transition consumes from P2
+            {1, 0},  // T0 consume 1 de P0
+            {0, 1},  // T1 consume 1 de P1
+            {0, 0}
         };
-
-        // Test batch enabling check: T0 is enabled in all three markings.
-        boolean allEnabled = TransitionUtils.isEnabledInAll(testMarkings, 0, iMinus);
-        assertTrue(allEnabled, "Transition 0 should be enabled in all test markings");
-
-        // Test count enabled: T1 requires P1 >= 1. Only the first two
-        // markings satisfy that; the third has P1=0. So countEnabledIn
-        // must return 2.
-        int enabledCount = TransitionUtils.countEnabledIn(testMarkings, 1, iMinus);
-        assertEquals(2, enabledCount, "Transition 1 should be enabled in 2 out of 3 markings");
+        assertTrue(TransitionUtils.isEnabledInAll(testMarkings, 0, iMinus),
+                "T0 está habilitada en los tres marcados");
+        assertEquals(2, TransitionUtils.countEnabledIn(testMarkings, 1, iMinus),
+                "T1 solo está habilitada en 2 de 3 (la tercera tiene P1=0)");
+        assertFalse(TransitionUtils.isEnabled(new int[]{0, 5}, 0, iMinus));
+        assertTrue(TransitionUtils.isEnabled(new int[]{-1, 0}, 0, iMinus),
+                "ω en P0 habilita T0");
     }
 }
