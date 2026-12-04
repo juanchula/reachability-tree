@@ -80,6 +80,16 @@ Skipped: 0` — `BUILD SUCCESS`. Detalle y salidas: `docs/VERIFICACION-TRIBUNAL.
 Siguen sin estar cubiertos por esta suite: la propagación de ω en redes no acotadas
 reales y cualquier prueba de rendimiento.
 
+### Plataformas verificadas
+
+| Sistema | JDK y Maven | Qué se comprobó |
+|---|---|---|
+| macOS (Apple M4), 24-11-2026 | Java 17, Maven 3.9 | `mvn test`: 11 pruebas, 0 fallas |
+| Debian 13 (contenedor arm64), 4-12-2026 | OpenJDK 21.0.13.1, Maven 3.9.9 | Clon limpio, `mvn clean compile` y `mvn test`: 11 pruebas, 0 fallas. Maven descargó las dependencias |
+
+En Debian: `sudo apt install default-jdk maven`. La prueba está documentada en el repositorio de la tesis,
+`overleaf/docs/evidence/demo-debian-20261204`.
+
 Tras compilar, ejecute también la prueba de extremo a extremo acotada:
 
 ```bash
